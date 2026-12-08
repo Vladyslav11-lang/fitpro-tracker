@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>FitPro — Мій Трекер</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&family=Montserrat:wght@400;600;800&family=Roboto+Mono:wght@400;700&display=swap" rel="stylesheet">
+</head>
+<body>
+
+  <!-- Анімація вінстріку (як у Duolingo) -->
+  <div id="streak-overlay" class="streak-overlay hidden">
+    <div class="streak-modal">
+      <div class="fire-anim">🔥</div>
+      <div class="streak-roller" id="streak-roller-num">1</div>
+      <h2>ДНІВ ПІДРЯД!</h2>
+      <p>Тренування закрито! Прогрес збережено в календарі.</p>
+      <button class="btn-primary full-width" onclick="closeStreakModal()">Погнали далі!</button>
+    </div>
+  </div>
+
+  <!-- Сповіщення кінця таймера -->
+  <div id="timer-alert-banner" class="timer-alert-banner hidden">
+    <span>⚡ LET'S GO! Час відпочинку вийшов!</span>
+    <button class="btn-small" onclick="hideTimerBanner()">Ок</button>
+  </div>
+
+  <!-- Аудіофайл для кінця таймера (поклади timer_alert.mp3 у папку FitnessApp, якщо хочеш свій звук) -->
+  <audio id="custom-timer-audio" src="timer_alert.mp3" preload="auto"></audio>
+
+  <div class="app-container" id="app-container">
+    <!-- Верхня панель -->
+    <header class="top-bar">
+      <div class="logo-area">
+        <span class="app-title">FIT<span class="accent-text">PRO</span></span>
+      </div>
+
+      <div id="today-label" class="today-pill">Сьогодні</div>
+
+      <div class="streak-badge" id="header-streak-badge" title="Твій вінстрік">
+        🔥 <span id="streak-count">0</span>
+      </div>
+    </header>
+
+    <!-- Стрічка днів -->
+    <div id="days-strip" class="days-strip"></div>
+
+    <!-- Головний контент -->
+    <main class="content">
+
+      <!-- ВКЛАДКА 1: ЇЖА, БЖВ, КРОКИ ТА ПІДРАХУНОК ВТРАТ -->
+      <section id="tab-food" class="tab-section active">
+        <div class="card">
+          <div class="card-header">
+            <h2 id="food-date-title">Раціон на сьогодні</h2>
+            <span id="day-type-badge" class="tag-badge">🛋️ Відпочинок</span>
+          </div>
+
+          <!-- Калорії -->
+          <div class="macro-block">
+            <div class="macro-top">
+              <span>Калорії</span>
+              <span><strong id="cal-current" class="accent-text">0</strong> / <span id="cal-goal-display">2200</span> ккал</span>
+            </div>
+            <div class="progress-bar-bg">
+              <div id="cal-progress" class="progress-bar-fill" style="width: 0%;"></div>
+            </div>
+          </div>
+
+          <!-- БЖВ -->
+          <div class="macros-grid-3">
+            <div class="mini-macro">
+              <small class="muted-text">Білки</small>
+              <div><strong id="prot-current" style="color: #38bdf8;">0</strong> / <span id="prot-goal">160</span>г</div>
+            </div>
+            <div class="mini-macro">
+              <small class="muted-text">Жири</small>
+              <div><strong id="fat-current" style="color: #fbbf24;">0</strong> / <span id="fat-goal">70</span>г</div>
+            </div>
+            <div class="mini-macro">
+              <small class="muted-text">Вуглеводи</small>
+              <div><strong id="carb-current" style="color: #c084fc;">0</strong> / <span id="carb-goal">200</span>г</div>
+            </div>
+          </div>
+
+          <!-- Улюблені шаблони страв -->
+          <div id="favorites-bar" class="favorites-strip"></div>
+
+          <!-- Підрахунок їжі (ШІ + авто-оцінка) -->
+          <div class="ai-box">
+            <div class="input-group" style="margin-bottom: 8px;">
+              <input type="text" id="ai-food-prompt" placeholder="Напр: 250г курки, 150г рису...">
+              <button class="btn-primary" id="ai-calc-btn" onclick="analyzeFoodWithAI()">Додати</button>
+            </div>
+            <label class="btn-ai">
+              📸 Розпізнати страву по фото (потрібен API ключ)
+              <input type="file" id="ai-food-photo" accept="image/*" hidden onchange="analyzePhotoWithAI(event)">
+            </label>
+            <div id="ai-status-note" class="muted-text" style="margin-top: 6px; font-size: 0.75rem;"></div>
+          </div>
+
+          <!-- Ручне додавання -->
+          <details class="manual-details">
+            <summary class="muted-text">Ввести вручну (Ккал / Б / Ж / В)</summary>
+            <div class="input-group manual-grid" style="margin-top: 10px;">
+              <input type="text" id="food-name" placeholder="Назва">
+              <input type="number" id="food-cal" placeholder="Ккал">
+              <input type="number" id="food-prot" placeholder="Б">
+              <input type="number" id="food-fat" placeholder="Ж">
+              <input type="number" id="food-carb" placeholder="В">
+              <button class="btn-primary" onclick="addManualFood()">+</button>
+            </div>
+          </details>
+        </div>
+
+        <!-- Кроки за день -->
+        <div class="card">
+          <div class="card-header" style="margin-bottom: 8px;">
+            <h3>👟 Кроки за день</h3>
+            <span><strong id="steps-current" class="accent-text">0</strong> кроків</span>
+          </div>
+          <div class="steps-grid">
+            <button class="btn-outline" onclick="addSteps(2000)">+2 000</button>
+            <button class="btn-outline" onclick="addSteps(5000)">+5 000</button>
+            <input type="number" id="steps-custom" placeholder="Своє число" style="padding: 7px 10px;">
+            <button class="btn-primary" onclick="addCustomSteps()">Ок</button>
+          </div>
+        </div>
+
+        <!-- Підсумок втрачених калорій та орієнтовного жиру за день -->
+        <div class="card loss-summary-card">
+          <div class="card-header" style="margin-bottom: 8px;">
+            <h3>🔥 Підрахунок втрат за день</h3>
+            <span class="muted-text">Орієнтовно</span>
+          </div>
+          <div id="daily-loss-stats" class="loss-grid"></div>
+          <p class="muted-text" style="margin-top: 8px; font-size: 0.74rem;">
+            *Розрахунок приблизний: сума енергетичного дефіциту та спалених кроками ккал ділиться на ~7700 ккал/кг жиру (реальні ваги можуть відрізнятися через воду та глікоген).
+          </p>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h3>З'їдено за день <small class="muted-text">(⭐ — в обране)</small></h3>
+            <span id="food-count-label" class="muted-text">0 позицій</span>
+          </div>
+          <ul id="food-list" class="item-list"></ul>
+        </div>
+      </section>
+
+      <!-- ВКЛАДКА 2: КАЛЕНДАР ДИСЦИПЛІНИ -->
+      <section id="tab-calendar" class="tab-section">
+        <div class="card">
+          <div class="card-header">
+            <button class="btn-small" onclick="changeCalendarMonth(-1)">◀</button>
+            <h2 id="calendar-month-title" style="text-transform: capitalize;">Грудень 2026</h2>
+            <button class="btn-small" onclick="changeCalendarMonth(1)">▶</button>
+          </div>
+
+          <div class="calendar-weekdays">
+            <span>Пн</span><span>Вт</span><span>Ср</span><span>Чт</span><span>Пт</span><span>Сб</span><span>Нд</span>
+          </div>
+
+          <div id="calendar-grid" class="calendar-grid"></div>
+
+          <div class="calendar-legend">
+            <span>🔥 Тренування</span>
+            <span>🟢 Норма ккал</span>
+            <span>🟡 Перебір/активність</span>
+          </div>
+        </div>
+
+        <div class="card" id="calendar-day-summary">
+          <h3 id="cal-summary-title">Деталі за обраний день</h3>
+          <div id="cal-summary-body" class="muted-text">Натисни на будь-який день у календарі.</div>
+        </div>
+      </section>
+
+      <!-- ВКЛАДКА 3: ТРЕНУВАННЯ ТА ТАЙМЕР -->
+      <section id="tab-workout" class="tab-section">
+        <!-- Режим дня -->
+        <div class="card">
+          <div class="card-header">
+            <h3>Режим дня</h3>
+            <span id="workout-day-status" class="tag-badge">🛋️ Відпочинок</span>
+          </div>
+          <button id="toggle-training-btn" class="btn-primary full-width" onclick="toggleTrainingDayForDate()">
+            💪 Почати тренування сьогодні
+          </button>
+        </div>
+
+        <!-- Таймер відпочинку -->
+        <div class="card timer-card">
+          <div class="card-header">
+            <h3>Таймер відпочинку ⏱️</h3>
+            <span class="muted-text">Сигнал + вібрація</span>
+          </div>
+          <div id="timer-display" class="timer-digits">01:30</div>
+          <div class="timer-presets">
+            <button class="btn-small" onclick="setTimer(60)">1:00</button>
+            <button class="btn-small" onclick="setTimer(90)">1:30</button>
+            <button class="btn-small" onclick="setTimer(120)">2:00</button>
+            <button class="btn-small" onclick="setTimer(180)">3:00</button>
+          </div>
+          <div class="timer-controls">
+            <button id="timer-start-btn" class="btn-primary" onclick="toggleTimer()">Старт</button>
+            <button class="btn-outline" onclick="resetTimer()">Скинути</button>
+            <button class="btn-small" onclick="triggerTimerEndAlert()" title="Перевірити сигнал">🔔 Тест</button>
+          </div>
+        </div>
+
+        <!-- 3 типи тренувань по колу -->
+        <div class="card">
+          <div class="card-header">
+            <h3>Програма: Через день</h3>
+            <button class="btn-small" onclick="nextStageManual()">Наступний ↻</button>
+          </div>
+
+          <div class="stage-tabs">
+            <button class="stage-btn active" id="stage-btn-0" onclick="selectWorkoutStage(0)">Тип 1</button>
+            <button class="stage-btn" id="stage-btn-1" onclick="selectWorkoutStage(1)">Тип 2</button>
+            <button class="stage-btn" id="stage-btn-2" onclick="selectWorkoutStage(2)">Тип 3</button>
+          </div>
+
+          <div class="input-group" style="margin-top: 12px;">
+            <input type="text" id="stage-title-input" placeholder="Назва типу тренування" onchange="updateStageTitle()">
+          </div>
+
+          <div class="input-group">
+            <input type="text" id="exercise-input" placeholder="Вправа (напр. Жим лежачи 4х10)">
+            <button class="btn-primary" onclick="addExercise()">+</button>
+          </div>
+
+          <ul id="exercise-list" class="item-list"></ul>
+
+          <div class="action-pair">
+            <button class="btn-outline" onclick="checkAllExercises()">☑️ Закрити всі</button>
+            <button id="complete-workout-btn" class="btn-success" style="margin-top: 0;" onclick="completeWorkout()" disabled>
+              🔒 Завершити (0/0)
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ВКЛАДКА 4: РЕКОРДИ -->
+      <section id="tab-records" class="tab-section">
+        <div class="card">
+          <h2>🏆 Записати рекорд</h2>
+          <p class="muted-text" style="margin-bottom: 12px;">
+            Фіксуй робочі ваги та особисті максимуми по вправах.
+          </p>
+          <div class="input-group">
+            <input type="text" id="pr-lift-name" placeholder="Вправа (напр. Жим лежачи)">
+            <input type="number" step="0.5" id="pr-lift-kg" placeholder="Кг" style="width: 90px;">
+            <button class="btn-primary" onclick="savePR()">Зберегти</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h3>Мої рекорди</h3>
+            <span id="pr-count-label" class="muted-text">0 записів</span>
+          </div>
+          <ul id="pr-list" class="item-list"></ul>
+        </div>
+      </section>
+
+      <!-- ВКЛАДКА 5: ВАГА ТА ГРАФІК -->
+      <section id="tab-weight" class="tab-section">
+        <div class="card">
+          <h2>Динаміка ваги</h2>
+          <div class="weight-stats">
+            <div>
+              <span class="muted-text">Поточна:</span>
+              <div class="big-number"><span id="current-weight">--</span> кг</div>
+            </div>
+            <div>
+              <span class="muted-text">Різниця:</span>
+              <div id="weight-diff" class="diff-badge">0.0 кг</div>
+            </div>
+          </div>
+
+          <div id="weight-chart-container" class="chart-box"></div>
+
+          <div class="input-group" style="margin-top: 12px;">
+            <input type="number" step="0.1" id="weight-input" placeholder="Вага за обраний день (кг)">
+            <button class="btn-primary" onclick="addWeightForSelectedDate()">Записати</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>Записи по датах</h3>
+          <ul id="weight-list" class="item-list"></ul>
+        </div>
+      </section>
+
+      <!-- ВКЛАДКА 6: ПРОФІЛЬ, ФОН ТА ДИЗАЙН -->
+      <section id="tab-settings" class="tab-section">
+        <div class="card">
+          <h2>Параметри та Дефіцит</h2>
+          <div class="setting-row">
+            <label>Вік (років):</label>
+            <input type="number" id="user-age" value="16" onchange="saveProfileAndRecalc()">
+          </div>
+          <div class="setting-row">
+            <label>Зріст (см):</label>
+            <input type="number" id="user-height" value="185" onchange="saveProfileAndRecalc()">
+          </div>
+          <div class="setting-row">
+            <label>Вага (кг):</label>
+            <input type="number" step="0.1" id="user-base-weight" value="106" onchange="saveProfileAndRecalc()">
+          </div>
+          <div class="setting-row">
+            <label>Дефіцит калорій:</label>
+            <select id="deficit-percent" onchange="saveProfileAndRecalc()">
+              <option value="0">0% (Підтримка)</option>
+              <option value="15">15% (М'який)</option>
+              <option value="20" selected>20% (Оптимальний)</option>
+              <option value="25">25% (Активний)</option>
+              <option value="30">30% (Жорсткий)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>API Ключ (Gemini)</h2>
+          <p class="muted-text" style="margin-bottom: 8px;">
+            Потрібен ключ з Google AI Studio. Якщо ключ не вказано або виникла помилка — додаток сам порахує за вбудованими даними.
+          </p>
+          <div class="input-group">
+            <input type="password" id="gemini-api-key" placeholder="Встав ключ AIzaSy..." onchange="saveApiKey()">
+            <button class="btn-primary" onclick="saveApiKey()">Зберегти</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>Задній фон та стиль</h2>
+          <div class="setting-row">
+            <label>Фон додатку:</label>
+            <select id="bg-preset" onchange="updateDesign()">
+              <option value="dark">Темний класичний</option>
+              <option value="arnold">Арнольд Шварценеггер</option>
+              <option value="goggins">Девід Гоггінс</option>
+              <option value="gym">Спортзал (гантелі/зал)</option>
+            </select>
+          </div>
+          <div class="setting-row">
+            <label>Колір акценту:</label>
+            <input type="color" id="accent-picker" value="#00e676" onchange="updateDesign()">
+          </div>
+          <div class="setting-row">
+            <label>Шрифт:</label>
+            <select id="font-picker" onchange="updateDesign()">
+              <option value="'Inter', sans-serif">Inter</option>
+              <option value="'Montserrat', sans-serif">Montserrat</option>
+              <option value="'Roboto Mono', monospace">Roboto Mono</option>
+            </select>
+          </div>
+          <div class="setting-row">
+            <label>Заокруглення:</label>
+            <input type="range" id="radius-picker" min="0" max="28" value="16" oninput="updateDesign()">
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>💾 Резервна копія / Поділитися</h2>
+          <div class="action-pair">
+            <button class="btn-outline" onclick="exportData()">📤 Скопіювати код</button>
+            <button class="btn-outline" onclick="importData()">📥 Вставити код</button>
+          </div>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- Нижня навігація -->
+    <nav class="bottom-nav">
+      <button class="nav-btn active" onclick="switchTab('tab-food', this)">
+        <span>🍗</span>
+        <small>Їжа</small>
+      </button>
+      <button class="nav-btn" onclick="switchTab('tab-calendar', this)">
+        <span>📅</span>
+        <small>Календар</small>
+      </button>
+      <button class="nav-btn" onclick="switchTab('tab-workout', this)">
+        <span>💪</span>
+        <small>Зал</small>
+      </button>
+      <button class="nav-btn" onclick="switchTab('tab-records', this)">
+        <span>🏆</span>
+        <small>Рекорди</small>
+      </button>
+      <button class="nav-btn" onclick="switchTab('tab-weight', this)">
+        <span>⚖️</span>
+        <small>Вага</small>
+      </button>
+      <button class="nav-btn" onclick="switchTab('tab-settings', this)">
+        <span>⚙️</span>
+        <small>Профіль</small>
+      </button>
+    </nav>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
